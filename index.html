@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>To-Do List</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e8eef3; --paper:#fbfdff; --ink:#1b2a3a; --muted:#6b7c8d;
+  --line:#c9d6e2; --margin:#e58a8a; --mark:#ffd84d; --accent:#1f4e79;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#10161d; --paper:#18212b; --ink:#e6edf4; --muted:#8a9bad;
+    --line:#2a3846; --margin:#a85a5a; --mark:#b8962a; --accent:#7fb2e0; }
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);
+  font-family:"Mukta",system-ui,sans-serif;display:flex;justify-content:center;padding:32px 16px}
+.sheet{width:100%;max-width:560px;background:var(--paper);border-radius:6px;
+  box-shadow:0 2px 0 var(--line),0 12px 30px rgba(0,0,0,.08);padding:28px 28px 20px 64px;position:relative;align-self:flex-start}
+.sheet::before{content:"";position:absolute;left:44px;top:0;bottom:0;width:2px;background:var(--margin);opacity:.6}
+h1{margin:0 0 20px;font-size:2rem;font-weight:800;letter-spacing:-.01em}
+.add{display:flex;gap:8px;margin-bottom:16px}
+.add input{flex:1;font:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:6px;
+  background:transparent;color:var(--ink)}
+.add input:focus{outline:none;border-color:var(--accent)}
+button{font:inherit;cursor:pointer}
+.add button{padding:10px 18px;border:0;border-radius:6px;background:var(--accent);color:var(--paper);font-weight:600}
+.add button:hover{filter:brightness(1.1)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.filters{display:flex;gap:6px;margin-bottom:8px}
+.filters button{background:none;border:0;padding:4px 10px;border-radius:999px;color:var(--muted);font-weight:600}
+.filters button[aria-pressed="true"]{background:var(--mark);color:#1b2a3a}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+li input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);flex:none}
+li span{flex:1;word-break:break-word;font-size:1.05rem}
+li.done span{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--margin);text-decoration-thickness:2px}
+li .del{background:none;border:0;color:var(--muted);font-size:1.3rem;line-height:1;padding:4px 8px;border-radius:4px}
+li .del:hover{color:var(--margin)}
+.empty{padding:22px 0;color:var(--muted)}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;color:var(--muted);font-size:.95rem}
+.foot button{background:none;border:0;color:var(--accent);font-weight:600;padding:4px 0}
+@media (prefers-reduced-motion:no-preference){ li{animation:in .18s ease-out} }
+@keyframes in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (max-width:480px){ .sheet{padding-left:52px} .sheet::before{left:34px} }
+</style>
+</head>
+<body>
+<main class="sheet">
+  <h1>To-Do List</h1>
+
+  <div class="add">
+    <input id="newTask" type="text" placeholder="Add a new task…" maxlength="200" aria-label="New task">
+    <button id="addBtn">Add task</button>
+  </div>
+
+  <div class="filters" role="group" aria-label="Filter">
+    <button data-f="all" aria-pressed="true">All</button>
+    <button data-f="active" aria-pressed="false">Pending</button>
+    <button data-f="done" aria-pressed="false">Completed</button>
+  </div>
+
+  <ul id="list"></ul>
+
+  <div class="foot">
+    <span id="count"></span>
+    <button id="clearDone">Clear completed</button>
+  </div>
+</main>
+
+<script>
+(function(){
+  var KEY = "todo-items-v1";
+  var tasks = [];
+  var filter = "all";
+
+  try { tasks = JSON.parse(localStorage.getItem(KEY)) || []; } catch(e){ tasks = []; }
+
+  var list = document.getElementById("list");
+  var input = document.getElementById("newTask");
+  var count = document.getElementById("count");
+
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(tasks)); } catch(e){} }
+
+  function render(){
+    list.innerHTML = "";
+    var shown = tasks.filter(function(t){
+      return filter === "all" || (filter === "done" ? t.done : !t.done);
+    });
+
+    if(!shown.length){
+      var e = document.createElement("li");
+      e.className = "empty";
+      e.textContent = tasks.length ? "No tasks match this filter." : "No tasks yet. Add your first task above.";
+      list.appendChild(e);
+    }
+
+    shown.forEach(function(t){
+      var li = document.createElement("li");
+      if(t.done) li.className = "done";
+
+      var cb = document.createElement("input");
+      cb.type = "checkbox"; cb.checked = t.done;
+      cb.setAttribute("aria-label", "Mark as done: " + t.text);
+      cb.onchange = function(){ t.done = cb.checked; save(); render(); };
+
+      var sp = document.createElement("span");
+      sp.textContent = t.text;
+
+      var del = document.createElement("button");
+      del.className = "del"; del.textContent = "×";
+      del.setAttribute("aria-label", "Delete: " + t.text);
+      del.onclick = function(){
+        tasks = tasks.filter(function(x){ return x.id !== t.id; });
+        save(); render();
+      };
+
+      li.append(cb, sp, del);
+      list.appendChild(li);
+    });
+
+    var left = tasks.filter(function(t){ return !t.done; }).length;
+    count.textContent = left + (left === 1 ? " task pending" : " tasks pending");
+  }
+
+  function add(){
+    var text = input.value.trim();
+    if(!text) return;
+    tasks.unshift({ id: Date.now(), text: text, done: false });
+    input.value = "";
+    save(); render();
+    input.focus();
+  }
+
+  document.getElementById("addBtn").onclick = add;
+  input.addEventListener("keydown", function(e){ if(e.key === "Enter") add(); });
+
+  document.querySelectorAll(".filters button").forEach(function(b){
+    b.onclick = function(){
+      filter = b.dataset.f;
+      document.querySelectorAll(".filters button").forEach(function(x){
+        x.setAttribute("aria-pressed", x === b ? "true" : "false");
+      });
+      render();
+    };
+  });
+
+  document.getElementById("clearDone").onclick = function(){
+    tasks = tasks.filter(function(t){ return !t.done; });
+    save(); render();
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>
